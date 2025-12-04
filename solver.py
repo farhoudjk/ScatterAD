@@ -11,21 +11,39 @@ class Solver(object):
     def __init__(self, config):
         self.__dict__.update(Solver.DEFAULTS, **config)
 
-        self.train_loader = get_graph_loader(self.data_path, batch_size=self.batch_size, win_size=self.win_size,
-                                               mode='train',
-                                               dataset=self.dataset)
-        self.vali_loader = get_graph_loader(self.data_path, batch_size=self.batch_size, win_size=self.win_size,
-                                              mode='val',
-                                              dataset=self.dataset)
-        self.test_loader = get_graph_loader(self.data_path, batch_size=self.batch_size, win_size=self.win_size,
-                                              mode='test',
-                                              dataset=self.dataset)
-        self.thre_loader = get_graph_loader(self.data_path, batch_size=self.batch_size, win_size=self.win_size,
-                                              mode='thre',
-                                              dataset=self.dataset)
+        # Lazy loading - create data loaders only when needed
+        self.train_loader = None
+        self.vali_loader = None
+        self.test_loader = None
+        self.thre_loader = None
+
         self.device = torch.device(f"cuda:{self.gpu}" if torch.cuda.is_available() else "cpu")
         self.config = config
         self.build_model()
+
+    def _get_train_loader(self):
+        if self.train_loader is None:
+            self.train_loader = get_graph_loader(self.data_path, batch_size=self.batch_size, win_size=self.win_size,
+                                                   mode='train', dataset=self.dataset)
+        return self.train_loader
+
+    def _get_vali_loader(self):
+        if self.vali_loader is None:
+            self.vali_loader = get_graph_loader(self.data_path, batch_size=self.batch_size, win_size=self.win_size,
+                                                  mode='val', dataset=self.dataset)
+        return self.vali_loader
+
+    def _get_test_loader(self):
+        if self.test_loader is None:
+            self.test_loader = get_graph_loader(self.data_path, batch_size=self.batch_size, win_size=self.win_size,
+                                                  mode='test', dataset=self.dataset)
+        return self.test_loader
+
+    def _get_thre_loader(self):
+        if self.thre_loader is None:
+            self.thre_loader = get_graph_loader(self.data_path, batch_size=self.batch_size, win_size=self.win_size,
+                                                  mode='thre', dataset=self.dataset)
+        return self.thre_loader
 
     def build_model(self):
         self.model = Model(input_dim=self.input_c,hidden_dim=self.d_model,num_layers=self.e_layers).to(self.device)
@@ -33,15 +51,16 @@ class Solver(object):
         total_params = sum(p.numel() for p in self.model.parameters())
         print(f'Total parameters: {total_params}')
 
-    def vali(self, vali_loader):
+    def vali(self):
         self.model.eval()
         loss_list = []
+        vali_loader = self._get_vali_loader()
         with torch.no_grad():
             for i, (input_data,_) in enumerate(vali_loader):
                 batch = input_data.to(self.device)
                 h_pred, h_target = self.model(batch)
                 loss = self.model.model.compute_loss(batch.x, h_pred, h_target, batch.edge_index)
-                loss_list.append(loss.detach().cpu())  
+                loss_list.append(loss.detach().cpu())
         return np.average(loss_list)
 
     def train(self):
@@ -49,12 +68,13 @@ class Solver(object):
         path = self.model_save_path
         if not os.path.exists(path):
             os.makedirs(path)
+        train_loader = self._get_train_loader()
         for epoch in tqdm(range(self.num_epochs)):
             loss_list = []
             epoch_time = time.time()
             self.model.train()
             total_loss = 0
-            with tqdm(self.train_loader, total=len(self.train_loader)) as pbar:
+            with tqdm(train_loader, total=len(train_loader)) as pbar:
                 for i, (input_data, _) in enumerate(pbar):
                     self.optimizer.zero_grad()
                     batch = input_data.to(self.device)
@@ -67,9 +87,9 @@ class Solver(object):
                     total_loss += loss.item()
                     loss_list.append(loss.item()) 
                     pbar.set_description(f"Batch loss: {loss.item():.4f}")
-                    pbar.update(1)            
-            train_loss = np.mean(loss_list)           
-            vali_loss = self.vali(self.vali_loader)
+                    pbar.update(1)
+            train_loss = np.mean(loss_list)
+            vali_loss = self.vali()
             torch.save(self.model.state_dict(), os.path.join(path, str(self.dataset) + '_checkpoint.pth'))       
             if (epoch+1) % 5 == 0 or epoch == 0:
                 print(f"Epoch [{epoch+1}/{self.num_epochs}], Loss: {train_loss:.4f}")
@@ -89,8 +109,9 @@ class Solver(object):
 
         # (1) find the threshold
         attens_energy = []
+        thre_loader = self._get_thre_loader()
         with torch.no_grad():
-            for i, (input_data,_) in enumerate(self.thre_loader):
+            for i, (input_data,_) in enumerate(thre_loader):
                 batch = input_data.to(self.device)
                 scores = self.model.model.get_anomaly_scores(batch.x, batch.edge_index).cpu().numpy()
                 attens_energy.append(scores)
@@ -103,8 +124,9 @@ class Solver(object):
         # (2) evaluation on the test set
         test_labels = []
         attens_energy = []
+        test_loader = self._get_test_loader()
         with torch.no_grad():
-            for i, (input_data, labels) in enumerate(self.test_loader):
+            for i, (input_data, labels) in enumerate(test_loader):
                 batch = input_data.to(self.device)
                 scores = self.model.model.get_anomaly_scores(batch.x, batch.edge_index).cpu().numpy()
                 attens_energy.append(scores)

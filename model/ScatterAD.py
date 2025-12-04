@@ -70,7 +70,7 @@ class Scattering_Consistency_Fuse(nn.Module):
         )
         self.center = nn.Parameter(torch.randn(hidden_dim))
         with torch.no_grad():
-            self.center.data = self.center.data / self.center.data.norm(dim=1, keepdim=True) * torch.sqrt(torch.rand(1))        
+            self.center.data = self.center.data / self.center.data.norm() * torch.sqrt(torch.rand(1))        
         self.momentum = momentum
         for param in self.target_encoder.parameters():
             param.requires_grad_(False)

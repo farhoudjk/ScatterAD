@@ -43,9 +43,9 @@ class GraphPSMSegLoader(object):
         elif (self.mode == 'val'):
             return (self.val.shape[0] - self.win_size) // self.step + 1
         elif (self.mode == 'test'):
-            return (self.test.shape[0] - self.win_size) // self.win_size + 1
+            return (self.test.shape[0] - self.win_size) // self.step + 1
         else:
-            return (self.val.shape[0] - self.win_size) // self.win_size + 1
+            return (self.val.shape[0] - self.win_size) // self.step + 1
         
     def __getitem__(self, index):
        
@@ -60,7 +60,7 @@ class GraphPSMSegLoader(object):
             data = self.test[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size]
             label = self.test_labels[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size]
         else:
-            data =self.val[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size]
+            data = self.val[index:index + self.win_size]
             label = self.test_labels[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size]
 
         # Create graph data
@@ -76,9 +76,11 @@ class GraphPSMSegLoader(object):
         edge_index = torch.tensor(edge_index, dtype=torch.long).t().contiguous()
         
         # Return as a graph (Data object)
-        graph = Data(x=x, edge_index=edge_index,label=label)
+        # Return as a graph (Data object)
+        label_tensor = torch.tensor(label, dtype=torch.float32)
+        graph = Data(x=x, edge_index=edge_index,label=label_tensor)
         
-        return graph, torch.tensor(label)
+        return graph, label_tensor
 
 class GraphMSLSegLoader(object):
     def __init__(self, data_path, win_size, step, mode="train"):
@@ -105,26 +107,26 @@ class GraphMSLSegLoader(object):
         elif (self.mode == 'val'):
             return (self.val.shape[0] - self.win_size) // self.step + 1
         elif (self.mode == 'test'):
-            return (self.test.shape[0] - self.win_size) // self.win_size + 1
+            return (self.test.shape[0] - self.win_size) // self.step + 1
         else:
-            return (self.val.shape[0] - self.win_size) // self.win_size + 1
+            return (self.val.shape[0] - self.win_size) // self.step + 1
 
     def __getitem__(self, index):
         index = index * self.step
-        
+
         if self.mode == "train":
             data = self.train[index:index + self.win_size]
-            label = self.test_labels[index:index + self.win_size]
+            label = np.zeros(self.win_size)  # Training data has no labels
         elif (self.mode == 'val'):
             data = self.val[index:index + self.win_size]
-            label = self.test_labels[index:index + self.win_size]
+            label = np.zeros(self.win_size)  # Validation data has no labels
         elif (self.mode == 'test'):
             data = self.test[index:index + self.win_size]
             label = self.test_labels[index:index + self.win_size]
         else:
-            data = self.val[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size] 
-            label = self.test_labels[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size]
-        
+            data = self.val[index:index + self.win_size]
+            label = np.zeros(self.win_size)
+
         # Create graph data
         x = torch.tensor(data, dtype=torch.float32)  # Node features (time steps)
         
@@ -141,9 +143,11 @@ class GraphMSLSegLoader(object):
         # graph = Data(x=x, edge_index=edge_index)
         
         # return graph, torch.tensor(label)
-        graph = Data(x=x, edge_index=edge_index,label=label)
+        # Return as a graph (Data object)
+        label_tensor = torch.tensor(label, dtype=torch.float32)
+        graph = Data(x=x, edge_index=edge_index,label=label_tensor)
         
-        return graph, torch.tensor(label)
+        return graph, label_tensor
 class GraphSMAPSegLoader(object):
     def __init__(self, data_path, win_size, step, mode="train"):
         self.mode = mode
@@ -169,9 +173,9 @@ class GraphSMAPSegLoader(object):
         elif (self.mode == 'val'):
             return (self.val.shape[0] - self.win_size) // self.step + 1
         elif (self.mode == 'test'):
-            return (self.test.shape[0] - self.win_size) // self.win_size + 1
+            return (self.test.shape[0] - self.win_size) // self.step + 1
         else:
-            return (self.val.shape[0] - self.win_size) // self.win_size + 1
+            return (self.val.shape[0] - self.win_size) // self.step + 1
 
     def __getitem__(self, index):
         index = index * self.step
@@ -186,7 +190,7 @@ class GraphSMAPSegLoader(object):
             data = self.test[index:index + self.win_size]
             label = self.test_labels[index:index + self.win_size]
         else:
-            data = self.val[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size] 
+            data = self.val[index:index + self.win_size] 
             label = self.test_labels[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size]
 
         # Create graph data
@@ -230,9 +234,9 @@ class GraphSMDSegLoader(object):
         elif (self.mode == 'val'):
             return (self.val.shape[0] - self.win_size) // self.step + 1
         elif (self.mode == 'test'):
-            return (self.test.shape[0] - self.win_size) // self.win_size + 1
+            return (self.test.shape[0] - self.win_size) // self.step + 1
         else:
-            return (self.val.shape[0] - self.win_size) // self.win_size + 1
+            return (self.val.shape[0] - self.win_size) // self.step + 1
 
     def __getitem__(self, index):
         index = index * self.step
@@ -247,7 +251,7 @@ class GraphSMDSegLoader(object):
             data = self.test[index:index + self.win_size]
             label = self.test_labels[index:index + self.win_size]
         else:
-            data = self.val[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size] 
+            data = self.val[index:index + self.win_size] 
             label = self.test_labels[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size]
 
         
@@ -292,9 +296,9 @@ class GraphServiceSegLoader(object):
         elif (self.mode == 'val'):
             return (self.val.shape[0] - self.win_size) // self.step + 1
         elif (self.mode == 'test'):
-            return (self.test.shape[0] - self.win_size) // self.win_size + 1
+            return (self.test.shape[0] - self.win_size) // self.step + 1
         else:
-            return (self.val.shape[0] - self.win_size) // self.win_size + 1
+            return (self.val.shape[0] - self.win_size) // self.step + 1
 
     def __getitem__(self, index):
         index = index * self.step
@@ -309,7 +313,7 @@ class GraphServiceSegLoader(object):
             data = self.test[index:index + self.win_size]
             label = self.test_labels[index:index + self.win_size]
         else:
-            data = self.val[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size] 
+            data = self.val[index:index + self.win_size] 
             label = self.test_labels[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size]
         # Create graph data
         x = torch.tensor(data, dtype=torch.float32)  # Node features (time steps)
@@ -352,9 +356,9 @@ class GraphSWaTSegLoader(object):
         elif (self.mode == 'val'):
             return (self.val.shape[0] - self.win_size) // self.step + 1
         elif (self.mode == 'test'):
-            return (self.test.shape[0] - self.win_size) // self.win_size + 1
+            return (self.test.shape[0] - self.win_size) // self.step + 1
         else:
-            return (self.val.shape[0] - self.win_size) // self.win_size + 1
+            return (self.val.shape[0] - self.win_size) // self.step + 1
 
     def __getitem__(self, index):
         index = index * self.step
@@ -368,7 +372,7 @@ class GraphSWaTSegLoader(object):
             data = self.test[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size]
             label = self.test_labels[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size]
         else:
-            data =self.val[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size]
+            data = self.val[index:index + self.win_size]
             label = self.test_labels[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size]
 
         # Create graph data
@@ -384,9 +388,11 @@ class GraphSWaTSegLoader(object):
         edge_index = torch.tensor(edge_index, dtype=torch.long).t().contiguous()
         
         # Return as a graph (Data object)
-        graph = Data(x=x, edge_index=edge_index,label=label)
+        # Return as a graph (Data object)
+        label_tensor = torch.tensor(label, dtype=torch.float32)
+        graph = Data(x=x, edge_index=edge_index,label=label_tensor)
         
-        return graph, torch.tensor(label)
+        return graph, label_tensor
     
 class GraphWADISegLoader(object):
     def __init__(self, data_path, win_size, step, mode="train"):
@@ -429,7 +435,7 @@ class GraphWADISegLoader(object):
             data = self.test[index:index + self.win_size]
             label = self.test_labels[index:index + self.win_size]
         else:
-            data = self.test[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size] 
+            data = self.test[index:index + self.win_size]
             label = self.test_labels[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size]
 
         
@@ -446,9 +452,11 @@ class GraphWADISegLoader(object):
         edge_index = torch.tensor(edge_index, dtype=torch.long).t().contiguous()
         
         # Return as a graph (Data object)
-        graph = Data(x=x, edge_index=edge_index,label=label)
+        # Return as a graph (Data object)
+        label_tensor = torch.tensor(label, dtype=torch.float32)
+        graph = Data(x=x, edge_index=edge_index,label=label_tensor)
         
-        return graph, torch.tensor(label)
+        return graph, label_tensor
 
 class GraphNIPS_TS_WaterSegLoader(object):
     def __init__(self, data_path, win_size, step, mode="train"):
@@ -492,7 +500,7 @@ class GraphNIPS_TS_WaterSegLoader(object):
             data = self.test[index:index + self.win_size]
             label = self.test_labels[index:index + self.win_size]
         else:
-            data = self.test[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size] 
+            data = self.test[index:index + self.win_size]
             label = self.test_labels[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size]
         # Create graph data
         x = torch.tensor(data, dtype=torch.float32)  # Node features (time steps)
@@ -507,9 +515,11 @@ class GraphNIPS_TS_WaterSegLoader(object):
         edge_index = torch.tensor(edge_index, dtype=torch.long).t().contiguous()
         
         # Return as a graph (Data object)
-        graph = Data(x=x, edge_index=edge_index,label=label)
+        # Return as a graph (Data object)
+        label_tensor = torch.tensor(label, dtype=torch.float32)
+        graph = Data(x=x, edge_index=edge_index,label=label_tensor)
         
-        return graph, torch.tensor(label)     
+        return graph, label_tensor     
 
 class GraphNIPS_TS_SwanSegLoader(object):
     def __init__(self, data_path, win_size, step, mode="train"):
@@ -552,7 +562,7 @@ class GraphNIPS_TS_SwanSegLoader(object):
             data = self.test[index:index + self.win_size]
             label = self.test_labels[index:index + self.win_size]
         else:
-            data = self.test[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size] 
+            data = self.test[index:index + self.win_size]
             label = self.test_labels[index // self.step * self.win_size:index // self.step * self.win_size + self.win_size]
 
         
@@ -569,9 +579,11 @@ class GraphNIPS_TS_SwanSegLoader(object):
         edge_index = torch.tensor(edge_index, dtype=torch.long).t().contiguous()
         
         # Return as a graph (Data object)
-        graph = Data(x=x, edge_index=edge_index,label=label)
+        # Return as a graph (Data object)
+        label_tensor = torch.tensor(label, dtype=torch.float32)
+        graph = Data(x=x, edge_index=edge_index,label=label_tensor)
         
-        return graph, torch.tensor(label)
+        return graph, label_tensor
 
 
 def custom_collate_fn(batch):
@@ -618,7 +630,7 @@ def get_graph_loader(data_path, batch_size, win_size=100, step=1, mode='train',d
         dataset=dataset,
         batch_size=batch_size,
         shuffle=shuffle,
-        num_workers=8,
+        num_workers=0,
         collate_fn=custom_collate_fn
     )
 

@@ -82,6 +82,14 @@ python main.py --mode test \
     --model_save_path cpt
 ```
 
+#### Testing a Model (CPU Only)
+
+If you encounter GPU/CUDA related issues, you can use the simplified, CPU-only test script. This is not the default method but is provided as a workaround.
+
+```bash
+NUMBA_DISABLE_CUDA=1 python test_simple.py
+```
+
 #### Training and Testing All Models
 
 ```bash
